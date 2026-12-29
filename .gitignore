@@ -1,0 +1,7 @@
+.venv/
+models/
+__pycache__/
+settings.ini
+.captionizer.lock
+build/
+dist/
