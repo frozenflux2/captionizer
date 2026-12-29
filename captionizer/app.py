@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QSy
 
 from .audio import LoopbackCapture
 from .engine import EngineThread, Update, load_model
+from .model_files import DownloadError, download_model, find_model
 from .overlay import CaptionOverlay
 from .paths import DATA_DIR
 from .transcript import Transcript
@@ -39,6 +40,8 @@ class Bridge(QObject):
     """Carries results from worker threads to the Qt main thread."""
 
     model_loaded = Signal(object, str)
+    model_failed = Signal(str)
+    model_progress = Signal(str)
     updated = Signal(object)
     failed = Signal(str)
     device_changed = Signal(str)
@@ -59,6 +62,7 @@ class CaptionizerApp(QObject):
 
         self._bridge = Bridge()
         self._bridge.model_loaded.connect(self._on_model_loaded)
+        self._bridge.model_failed.connect(self._on_model_failed)
         self._bridge.updated.connect(self._on_update)
         self._bridge.failed.connect(self._on_error)
         self._bridge.device_changed.connect(self._on_device)
@@ -78,10 +82,11 @@ class CaptionizerApp(QObject):
         self._tray.activated.connect(self._on_tray_click)
         self._tray.show()
 
+        self._bridge.model_progress.connect(self.overlay.show_status)
+
         self._restore_geometry()
-        self.overlay.show_status("Loading speech model…")
+        self._prepare_model()
         self.overlay.show()
-        threading.Thread(target=self._load_model, daemon=True).start()
 
     # --- menu -----------------------------------------------------------
 
@@ -128,11 +133,28 @@ class CaptionizerApp(QObject):
 
     # --- start and stop -------------------------------------------------
 
+    def _prepare_model(self):
+        self._pause_action.setEnabled(False)
+        self.overlay.show_status("Loading speech model…")
+        threading.Thread(target=self._load_model, daemon=True, name="model-loader").start()
+
     def _load_model(self):
+        """Runs in its own thread: download the model if needed, then load it."""
         try:
-            self._bridge.model_loaded.emit(*load_model())
+            folder = find_model()
+            if folder is None:
+                folder = download_model(self._bridge.model_progress.emit)
+                self._bridge.model_progress.emit("Loading speech model…")
+            self._bridge.model_loaded.emit(*load_model(folder))
+        except DownloadError as exc:
+            self._bridge.model_failed.emit(str(exc))
         except Exception as exc:
-            self._bridge.failed.emit(f"Could not load the speech model: {exc}")
+            self._bridge.model_failed.emit(f"Could not load the speech model: {exc}")
+
+    def _on_model_failed(self, message: str):
+        self._on_error(f"{message} Right-click and choose Try again.")
+        self._pause_action.setText("Try again")
+        self._pause_action.setEnabled(True)
 
     def _on_model_loaded(self, model, engine_name: str):
         self._model, self._engine_name = model, engine_name
@@ -168,7 +190,9 @@ class CaptionizerApp(QObject):
         self._pause_action.setText("Resume")
 
     def _toggle_pause(self):
-        if self._engine:
+        if self._model is None:
+            self._prepare_model()
+        elif self._engine:
             self._stop()
             self.overlay.show_status("Paused")
         else:

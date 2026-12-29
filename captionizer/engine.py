@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 
 from .audio import SAMPLE_RATE
-from .paths import CUDA_DIR, MODEL_DIR
+from .model_files import find_model
+from .paths import CUDA_DIR
 
 STEP_SECONDS = 0.4  # minimum new audio between passes
 MIN_SPEECH_SECONDS = 0.6  # shortest utterance worth a partial pass
@@ -53,13 +54,14 @@ def add_cuda_libraries():
         os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ['PATH']}"
 
 
-def load_model(model_dir: Path = MODEL_DIR):
+def load_model(model_dir: Path | None = None):
     """Return (model, description), using the GPU when it works, else the CPU."""
     add_cuda_libraries()
     from faster_whisper import WhisperModel
 
-    if not (model_dir / "model.bin").exists():
-        raise FileNotFoundError(f"Speech model not found in {model_dir}")
+    model_dir = model_dir or find_model()
+    if model_dir is None:
+        raise FileNotFoundError("The speech model has not been downloaded")
     try:
         model = WhisperModel(str(model_dir), device="cuda", compute_type="float16")
         # CUDA libraries load lazily, so run one pass to surface any failure here.

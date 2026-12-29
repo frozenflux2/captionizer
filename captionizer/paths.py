@@ -15,5 +15,3 @@ else:
     APP_DIR = Path(__file__).resolve().parent.parent
     CUDA_DIR = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
     DATA_DIR = APP_DIR
-
-MODEL_DIR = APP_DIR / "models" / "large-v3-turbo"

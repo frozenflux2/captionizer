@@ -24,14 +24,8 @@ if (-not (Test-Path "$root\.venv\Scripts\python.exe")) { & $python -m venv "$roo
 & "$root\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r "$root\requirements.txt"
 if ($LASTEXITCODE -ne 0) { throw 'Installing the Python libraries failed.' }
 
-$model = "$root\models\large-v3-turbo"
-$source = 'https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/main'
-New-Item -ItemType Directory -Force $model | Out-Null
-foreach ($file in 'config.json', 'preprocessor_config.json', 'tokenizer.json', 'vocabulary.json', 'model.bin') {
-    if (Test-Path "$model\$file") { continue }
-    # Download under a temporary name so an interrupted file is never mistaken for a complete one.
-    curl.exe -L --fail --retry 3 -o "$model\$file.part" "$source/$file"
-    if ($LASTEXITCODE -ne 0) { throw "Downloading $file failed." }
-    Move-Item "$model\$file.part" "$model\$file"
-}
+# The app would also download the speech model by itself when first started.
+Push-Location $root
+try { & "$root\.venv\Scripts\python.exe" -m captionizer.model_files } finally { Pop-Location }
+if ($LASTEXITCODE -ne 0) { throw 'Downloading the speech model failed. Run this script again to continue.' }
 Write-Host 'Ready. Start the app with Captionizer.bat'

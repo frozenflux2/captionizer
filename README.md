@@ -19,13 +19,15 @@ Double-click `Captionizer.bat`. The caption window appears near the bottom of th
 
 If you know the language being spoken, choose it in the menu. Short phrases are easy to misdetect.
 
+The speech model (1.6 GB) is downloaded automatically if it is missing when the app starts. An interrupted download continues where it stopped. After that, no internet connection is needed.
+
 ## Set up on another PC
 
 Install [Chocolatey](https://chocolatey.org/install), then run `powershell -ExecutionPolicy Bypass -File setup.ps1`. It installs Python 3.12 and the Visual C++ runtime with Chocolatey, then the libraries and the speech model (about 3 GB of downloads). An NVIDIA GPU is strongly recommended; without one the app falls back to the CPU, which may not keep up.
 
 ## Build the standalone app
 
-Run `powershell -ExecutionPolicy Bypass -File build.ps1`. It creates `dist\Captionizer`, a self-contained folder with Python, the GPU libraries and the speech model inside. Copy the whole folder anywhere and start `Captionizer.exe`; nothing needs installing. `Captionizer.exe` does not work without the files beside it.
+Run `powershell -ExecutionPolicy Bypass -File build.ps1`. It creates `dist\Captionizer`, a self-contained folder with Python, the GPU libraries and the speech model inside. Copy the whole folder anywhere and start `Captionizer.exe`; nothing needs installing. To make a smaller copy, leave out its `models` folder; the app then downloads the model on first start, into its own folder or, if that is read-only, into `%LOCALAPPDATA%\Captionizer`. `Captionizer.exe` does not work without the files beside it.
 
 - The packaged app keeps its settings in `%LOCALAPPDATA%\Captionizer`.
 - The app is not code-signed, so Windows SmartScreen may warn when it is opened on another PC.
@@ -39,6 +41,7 @@ Run `powershell -ExecutionPolicy Bypass -File build.ps1`. It creates `dist\Capti
 | `captionizer/transcript.py` | Stores finished captions and exports TXT and SRT |
 | `captionizer/overlay.py` | Draws the caption window |
 | `captionizer/app.py` | Connects the parts and provides the tray menu |
-| `captionizer/paths.py` | Locates the model, GPU libraries and settings, from source or packaged |
+| `captionizer/model_files.py` | Finds the speech model, or downloads and verifies it |
+| `captionizer/paths.py` | Locates the app, GPU libraries and settings, from source or packaged |
 
 `tools/simulate_live.py` replays a WAV through the engine at live pace and reports delay and word error rate. Use it after changing the timing constants at the top of `engine.py`.
