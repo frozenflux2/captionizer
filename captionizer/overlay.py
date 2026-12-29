@@ -62,9 +62,10 @@ def _text_format(color: str) -> QTextCharFormat:
 class CaptionOverlay(QWidget):
     """Shows the session's captions, following the newest unless scrolled up.
 
-    Drag over the text to select it, or anywhere else to move the window. New
-    captions keep appearing meanwhile. The selection stays on its words, except
-    that one reaching the newest word grows to include those that follow.
+    Drag over the text to select it, or anywhere else to move the window. Only
+    touching the text itself changes the selection. New captions keep appearing
+    meanwhile. The selection stays on its words, except that one reaching the
+    newest word grows to include those that follow.
     """
 
     menu_requested = Signal(QPoint)
@@ -476,10 +477,10 @@ class CaptionOverlay(QWidget):
     def mousePressEvent(self, event):
         if event.button() != Qt.MouseButton.LeftButton:
             return
-        self.clear_selection()
         if not self._is_over_text(event.position()):
-            self.windowHandle().startSystemMove()
+            self.windowHandle().startSystemMove()  # leaves the selection alone
             return
+        self.clear_selection()
         self.activateWindow()
         self._selection = QTextCursor(self._document)
         self._selection.setPosition(
@@ -507,7 +508,9 @@ class CaptionOverlay(QWidget):
                 self.clear_selection()
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if self._is_over_text(event.position()):
             self.activateWindow()  # so that Ctrl+C works
             self.select_all()
 

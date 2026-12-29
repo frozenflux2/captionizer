@@ -7,10 +7,10 @@ Live captions for whatever your PC is playing. Everything runs locally on Window
 Double-click `Captionizer.bat`. The caption window appears near the bottom of the screen, and an icon appears in the system tray.
 
 - Click the copy button (two squares) to copy every caption from this session.
-- Drag over the captions to select text. Double-click, or click the window and press Ctrl+A, to select everything. Copy with Ctrl+C or the right-click menu. New captions keep appearing while you select. If the selection includes the newest word, it grows as more words arrive. Shift + Left or Right adjusts it by a word, and Shift + Up or Down by a line. The highlight stays until you click in the window or press Esc.
+- Drag over the captions to select text. Double-click the text, or click the window and press Ctrl+A, to select everything. Copy with Ctrl+C or the right-click menu. New captions keep appearing while you select. If the selection includes the newest word, it grows as more words arrive. Shift + Left or Right adjusts it by a word, and Shift + Up or Down by a line. The highlight stays until you click the text or press Esc.
 - Scroll with the mouse wheel, the scrollbar, or Page Up, Page Down, Home and End to see earlier captions from this session. The view stays where you scrolled; the blue arrow or End returns to the newest caption.
 - Use the buttons at the top right to make the text smaller or larger, and the pin to keep the window on top of others. The pin is blue while on. When it is off, the window gets a taskbar button.
-- Drag the empty space around the text to move the window; drag its bottom-right corner to resize it.
+- Drag the strip at the top, or any empty space around the text, to move the window without losing the selection. Drag the bottom-right corner to resize it.
 - Right-click the window or the tray icon for pause, language, text size, saving and quitting.
 - Click the ✕ or press Alt+F4 to close the app. It offers to save the transcript first.
 - Left-click the tray icon to hide or show the captions.
