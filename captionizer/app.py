@@ -9,11 +9,12 @@ from PySide6.QtCore import QLockFile, QObject, QRect, QSettings, QStandardPaths,
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QSystemTrayIcon
 
+from . import __version__, updater
 from .audio import LoopbackCapture
 from .engine import EngineThread, Update, load_model
 from .model_files import DownloadError, download_model, find_model
 from .overlay import CaptionOverlay
-from .paths import DATA_DIR
+from .paths import DATA_DIR, PACKAGED
 from .transcript import Transcript
 
 FONT_SIZES = {"Small": 16, "Medium": 22, "Large": 30, "Extra large": 40}
@@ -45,6 +46,8 @@ class Bridge(QObject):
     updated = Signal(object)
     failed = Signal(str)
     device_changed = Signal(str)
+    update_progress = Signal(int)
+    update_finished = Signal(object, str, bool)
 
 
 class CaptionizerApp(QObject):
@@ -59,6 +62,8 @@ class CaptionizerApp(QObject):
         self._engine: EngineThread | None = None
         self._elapsed = 0.0
         self._quitting = False
+        self.staged_update: updater.StagedUpdate | None = None
+        self.restart_requested = False
 
         self._bridge = Bridge()
         self._bridge.model_loaded.connect(self._on_model_loaded)
@@ -66,6 +71,8 @@ class CaptionizerApp(QObject):
         self._bridge.updated.connect(self._on_update)
         self._bridge.failed.connect(self._on_error)
         self._bridge.device_changed.connect(self._on_device)
+        self._bridge.update_progress.connect(self._on_update_progress)
+        self._bridge.update_finished.connect(self._on_update_finished)
 
         self.overlay = CaptionOverlay(
             int(self._settings.value("font_size", 22)),
@@ -87,6 +94,8 @@ class CaptionizerApp(QObject):
         self._restore_geometry()
         self._prepare_model()
         self.overlay.show()
+        if PACKAGED and self._auto_update_action.isChecked():
+            self._check_for_updates(asked=False)
 
     # --- menu -----------------------------------------------------------
 
@@ -111,6 +120,18 @@ class CaptionizerApp(QObject):
         self._menu.addSeparator()
         self._add_action(self._menu, "Save transcript…", self._save_transcript)
         self._add_action(self._menu, "Clear transcript", self._clear)
+        self._menu.addSeparator()
+        self._update_action = self._add_action(
+            self._menu, "Check for updates", self._on_update_clicked
+        )
+        self._auto_update_action = self._add_action(
+            self._menu, "Update automatically", self._set_auto_update
+        )
+        self._auto_update_action.setCheckable(True)
+        self._auto_update_action.setChecked(self._settings.value("auto_update", True, type=bool))
+        # Running from source, the files are the developer's own.
+        self._update_action.setVisible(PACKAGED)
+        self._auto_update_action.setVisible(PACKAGED)
         self._menu.addSeparator()
         self._add_action(self._menu, "Quit", self.quit)
 
@@ -197,6 +218,56 @@ class CaptionizerApp(QObject):
             self.overlay.show_status("Paused")
         else:
             self._start()
+
+    # --- updates ----------------------------------------------------------
+
+    def _set_auto_update(self, enabled: bool):
+        self._settings.setValue("auto_update", enabled)
+
+    def _on_update_clicked(self):
+        if self.staged_update is None:
+            self._check_for_updates(asked=True)
+            return
+        self.restart_requested = True
+        self.quit()
+
+    def _check_for_updates(self, asked: bool):
+        self._update_action.setEnabled(False)
+        self._update_action.setText("Checking for updates…")
+        threading.Thread(
+            target=self._fetch_update, args=(asked,), daemon=True, name="updater"
+        ).start()
+
+    def _fetch_update(self, asked: bool):
+        """Runs in its own thread: download the latest release if it is newer."""
+        staged, message = None, f"Captionizer {__version__} is the latest version."
+        try:
+            updater.remove_old_files()
+            release = updater.find_update()
+            if release:
+                staged = updater.download_update(release, self._bridge.update_progress.emit)
+        except updater.UpdateError as exc:
+            message = str(exc)
+        except Exception as exc:
+            message = f"Could not update: {exc}"
+        self._bridge.update_finished.emit(staged, message, asked)
+
+    def _on_update_progress(self, percent: int):
+        self._update_action.setText(f"Downloading update… {percent}%")
+
+    def _on_update_finished(self, staged, message: str, asked: bool):
+        self._update_action.setEnabled(True)
+        if staged is None:
+            self._update_action.setText("Check for updates")
+            if asked:  # otherwise not worth interrupting for, such as being offline
+                QMessageBox.information(self.overlay, "Captionizer", message)
+            return
+        self.staged_update = staged
+        self._update_action.setText(f"Restart to update to {staged.release.version}")
+        self._tray.showMessage(
+            "Captionizer",
+            f"Version {staged.release.version} is ready and installs when you close the app.",
+        )
 
     # --- events from the worker threads -----------------------------------
 
@@ -286,6 +357,7 @@ class CaptionizerApp(QObject):
         self._qt.processEvents()  # deliver the final sentence
         if not self._confirm_quit():
             self._quitting = False
+            self.restart_requested = False
             if was_listening:
                 self._start()
             return
@@ -360,5 +432,14 @@ def main() -> int:
         return 0
     app = CaptionizerApp(qt_app)  # keep a reference while the event loop runs
     code = qt_app.exec()
+    staged, restart = app.staged_update, app.restart_requested
     del app
+    if staged:
+        try:
+            updater.install(staged)
+        except updater.UpdateError as exc:
+            QMessageBox.warning(None, "Captionizer", f"{exc}\n\nThe current version still works.")
+    if restart:
+        lock.unlock()
+        updater.restart()
     return code

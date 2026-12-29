@@ -5,3 +5,4 @@ settings.ini
 .captionizer.lock
 build/
 dist/
+.update/

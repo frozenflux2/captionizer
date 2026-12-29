@@ -96,7 +96,7 @@ def _fetch(target: Path, size: int, checksum: str, done: int, total: int, report
                 _receive(target.name, part, size, done, total, report)
             if _size(part) == size:
                 report("Checking the speech model…")
-                if _sha256(part) == checksum:
+                if sha256_of(part) == checksum:
                     part.replace(target)
                     return
             # Wrong size or contents: resuming cannot repair it, so start again.
@@ -180,7 +180,7 @@ def _has_size(path: Path, size: int) -> bool:
     return _size(path) == size
 
 
-def _sha256(path: Path) -> str:
+def sha256_of(path: Path) -> str:
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
 

@@ -19,7 +19,9 @@ Double-click `Captionizer.bat`. The caption window appears near the bottom of th
 
 If you know the language being spoken, choose it in the menu. Short phrases are easy to misdetect.
 
-The speech model (1.6 GB) is downloaded automatically if it is missing when the app starts. An interrupted download continues where it stopped. After that, no internet connection is needed.
+The speech model (1.6 GB) is downloaded automatically if it is missing when the app starts. An interrupted download continues where it stopped. After that, no internet connection is needed for captions.
+
+The packaged app checks GitHub for a newer release when it starts. It downloads only the files that changed, verifies them, and installs them when you close the app. To install sooner, right-click and choose "Restart to update". To stop the automatic check, turn off "Update automatically" in the same menu. Updating needs an app folder that you can write to, so not Program Files.
 
 ## Set up on another PC
 
@@ -32,6 +34,12 @@ Run `powershell -ExecutionPolicy Bypass -File build.ps1`. It creates `dist\Capti
 - The packaged app keeps its settings in `%LOCALAPPDATA%\Captionizer`.
 - The app is not code-signed, so Windows SmartScreen may warn when it is opened on another PC.
 
+## Publish a release
+
+1. Raise `__version__` in `captionizer/__init__.py`.
+2. Run `build.ps1`, then `.venv\Scripts\python.exe tools\make_release.py`.
+3. Create a GitHub release tagged `v` plus the version, with the zip and `update.json` from `dist` attached. Attach both before publishing it. Installed apps look for `update.json` in the latest release.
+
 ## How it works
 
 | File | Role |
@@ -42,6 +50,7 @@ Run `powershell -ExecutionPolicy Bypass -File build.ps1`. It creates `dist\Capti
 | `captionizer/overlay.py` | Draws the caption window |
 | `captionizer/app.py` | Connects the parts and provides the tray menu |
 | `captionizer/model_files.py` | Finds the speech model, or downloads and verifies it |
+| `captionizer/updater.py` | Finds, downloads and installs new releases of the packaged app |
 | `captionizer/paths.py` | Locates the app, GPU libraries and settings, from source or packaged |
 
 `tools/simulate_live.py` replays a WAV through the engine at live pace and reports delay and word error rate. Use it after changing the timing constants at the top of `engine.py`.
